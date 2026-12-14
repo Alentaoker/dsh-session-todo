@@ -35,13 +35,13 @@ import { commitMutation } from './lib/todo-state-store.js'
 import { atomicWriteJson, loadJsonFile, moveAside } from './lib/todo-storage.js'
 import { prepareNativeHelper } from './lib/native-helper.js'
 
-const CHANNEL = '/dsh-session-todo-desktop2'
+const CHANNEL = '/api/dsh-session-todo-desktop2'
 const LOG = '[dsh-session-todo]'
 const PLUGIN_DIR = dirname(fileURLToPath(import.meta.url))
 const HELPER_PATH = join(PLUGIN_DIR, 'helper', 'dsh-session-todo-helper-v4.exe')
 const NATIVE_HELPER_AVAILABLE = process.platform === 'win32' && existsSync(HELPER_PATH)
 
-export const inject = ['connection', 'sessions', 'webServer']
+export const inject = ['connection', 'sessions']
 
 /** Register the Host service after connection and the session store exist. */
 export function apply(ctx) {
@@ -467,90 +467,64 @@ export function apply(ctx) {
     }
   }
 
-  ctx.effect(
-    () => ctx.webServer.register({
-      kind: 'prefix',
-      path: CHANNEL,
-      handler: httpHandler,
-    }),
-    'dsh-session-todo: authenticated HTTP route',
-  )
+  ctx.effect(() => ctx.connection.fetch.register({
+    path: CHANNEL,
+    methods: ['POST'],
+    requestBody: 'streaming',
+    fetch: handleRequest,
+  }), 'dsh-session-todo: requests')
+  ctx.effect(() => ctx.connection.fetch.register({
+    path: `${CHANNEL}/events`,
+    methods: ['GET'],
+    requestBody: 'buffered',
+    fetch: openEventStream,
+  }), 'dsh-session-todo: events')
 
-  async function httpHandler(req, res) {
+  async function handleRequest(request) {
+    const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }
+    const reply = (result, status = 200) => Response.json(result, { status, headers })
     try {
-      const admission = ctx.connection.admit(req)
-      if ('rejection' in admission) {
-        res.writeHead(admission.rejection, { 'content-type': 'text/plain; charset=utf-8' })
-        res.end(admission.rejection === 401 ? 'unauthorized' : 'forbidden')
-        return
-      }
-      const requestUrl = new URL(req.url || '/', 'http://127.0.0.1')
-      if (req.method === 'GET' && requestUrl.pathname === `${CHANNEL}/events`) {
-        if (eventClients.size >= 8) { res.writeHead(429); res.end(); return }
-        res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache, no-transform', connection: 'keep-alive', 'x-content-type-options': 'nosniff' })
-        res.flushHeaders?.()
-        const client = { res, keepAlive: null }
-        eventClients.add(client)
-        client.keepAlive = setInterval(() => { try { res.write(': keepalive\n\n') } catch { removeEventClient(client) } }, 25000)
-        client.keepAlive.unref?.()
-        res.on('close', () => removeEventClient(client))
-        writeEvent(client)
-        return
-      }
-      if (req.method !== 'POST') {
-        res.writeHead(405, { allow: 'POST', 'content-type': 'text/plain; charset=utf-8' })
-        res.end('method not allowed')
-        return
-      }
-      if (requestUrl.pathname !== CHANNEL) {
-        res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' })
-        res.end('not found')
-        return
-      }
-
       const chunks = []
       let bytes = 0
-      for await (const chunk of req) {
-        bytes += chunk.length
-        if (bytes > 256 * 1024) {
-          res.writeHead(413, { 'content-type': 'text/plain; charset=utf-8' })
-          res.end('request too large')
-          req.destroy()
-          return
-        }
+      for await (const chunk of request.body ?? []) {
+        bytes += chunk.byteLength
+        if (bytes > 256 * 1024) return reply(fail('request-too-large', 'request too large'), 413)
         chunks.push(chunk)
       }
 
       let body
-      try {
-        body = JSON.parse(Buffer.concat(chunks).toString('utf8'))
-      } catch {
-        res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' })
-        res.end(JSON.stringify(fail('bad-request', 'body is not JSON')))
-        return
-      }
+      try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')) }
+      catch { return reply(fail('bad-request', 'body is not JSON'), 400) }
       if (!body || typeof body.endpoint !== 'string') {
-        res.writeHead(400, { 'content-type': 'application/json; charset=utf-8' })
-        res.end(JSON.stringify(fail('bad-request', 'endpoint is required')))
-        return
+        return reply(fail('bad-request', 'endpoint is required'), 400)
       }
-
-      const result = await handler(body.endpoint, body.payload)
-      res.writeHead(200, {
-        'content-type': 'application/json; charset=utf-8',
-        'cache-control': 'no-store',
-        'x-content-type-options': 'nosniff',
-      })
-      res.end(JSON.stringify(result))
+      return reply(await handler(body.endpoint, body.payload))
     } catch (error) {
       logError('HTTP route failed', error)
-      if (!res.headersSent) {
-        res.writeHead(500, { 'content-type': 'application/json; charset=utf-8' })
-        res.end(JSON.stringify(fail('internal', 'request failed')))
-      } else {
-        try { res.end() } catch { /* response is already failing */ }
-      }
+      return reply(fail('internal', 'request failed'), 500)
     }
+  }
+
+  function openEventStream(request) {
+    if (eventClients.size >= 8) return new Response(null, { status: 429 })
+    if (request.signal.aborted) return new Response(null, { status: 408 })
+    let client
+    const body = new ReadableStream({
+      start(controller) {
+        client = { controller, signal: request.signal, abort: () => removeEventClient(client), keepAlive: null }
+        eventClients.add(client)
+        request.signal.addEventListener('abort', client.abort, { once: true })
+        client.keepAlive = setInterval(() => sendEvent(client, ': keepalive\n\n'), 25000)
+        client.keepAlive.unref?.()
+        writeEvent(client)
+      },
+      cancel() { removeEventClient(client) },
+    }, { highWaterMark: 32 })
+    return new Response(body, { headers: {
+      'content-type': 'text/event-stream; charset=utf-8',
+      'cache-control': 'no-cache, no-transform',
+      'x-content-type-options': 'nosniff',
+    } })
   }
 
   ctx.on('session/event', (session, event) => {
@@ -628,7 +602,7 @@ export function apply(ctx) {
   ctx.effect(() => () => {
     disposed = true
     if (helperRetryTimer) clearTimeout(helperRetryTimer)
-    for (const client of eventClients) { removeEventClient(client); try { client.res.end() } catch {} }
+    for (const client of eventClients) removeEventClient(client)
     closeHelper()
   }, 'dsh-session-todo: lifecycle')
 
@@ -807,15 +781,21 @@ export function apply(ctx) {
   }
 
   function removeEventClient(client) {
+    if (!eventClients.delete(client)) return
     clearInterval(client.keepAlive)
-    eventClients.delete(client)
+    client.signal.removeEventListener('abort', client.abort)
+    try { client.controller.close() } catch { /* the consumer already canceled */ }
+  }
+
+  function sendEvent(client, value) {
+    if (client.controller.desiredSize <= 0) { removeEventClient(client); return }
+    try { client.controller.enqueue(Buffer.from(value, 'utf8')) }
+    catch { removeEventClient(client) }
   }
 
   function writeEvent(client) {
-    try {
-      if (client.res.writableLength > 65536) { removeEventClient(client); client.res.end(); return }
-      client.res.write(`data: ${JSON.stringify({ revision: state.revision, liveRevision, viewNonce: viewRequest?.nonce ?? null, renameNonce: renameRequest?.nonce ?? null })}\n\n`)
-    } catch { removeEventClient(client) }
+    const event = { revision: state.revision, liveRevision, viewNonce: viewRequest?.nonce ?? null, renameNonce: renameRequest?.nonce ?? null }
+    sendEvent(client, `data: ${JSON.stringify(event)}\n\n`)
   }
 
   function finishView(success, error) {

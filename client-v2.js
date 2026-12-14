@@ -15,7 +15,7 @@ window.__ModuleLoader__.load({
     } = React
     const { createPortal } = ReactDOM
 
-    const CHANNEL = '/dsh-session-todo-desktop2'
+    const CHANNEL = '/api/dsh-session-todo-desktop2'
     const TODO_ICON = 'M9 5.5 10.8 7.3 14.2 3.8 M9 11.5 10.8 13.3 14.2 9.8 M9 17.5 10.8 19.3 14.2 15.8 M18 6h-1 M18 12h-1 M18 18h-1'
     const THEME_TOKENS = [
       '--dsw-alias-bg-base',

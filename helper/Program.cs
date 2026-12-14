@@ -22,7 +22,7 @@ namespace DshSessionTodo
         [STAThread]
         private static void Main(string[] args)
         {
-            TodoWindow.Log("main-start helper=0.5.0");
+            TodoWindow.Log("main-start helper=0.5.1");
             Application app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             TodoWindow window = new TodoWindow();
             app.MainWindow = window;

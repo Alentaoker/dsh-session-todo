@@ -1,6 +1,6 @@
 # 会话待办
 
-DSH 的跨工作区会话待办与待查看浮窗。支持 Windows x64、DSH Desktop 0.2.0-rc.2。
+DSH 的跨工作区会话待办与待查看浮窗。支持 Windows x64、DSH Desktop 0.3.0-rc.2。
 
 - `Ctrl+Alt+T` 全局唤醒浮窗，在浮窗前台再次按下可隐藏；折叠状态下会展开。
 - 彩色纸张外观，支持浅色、深色和跟随系统；菜单、搜索框与编辑框随主题变化。
@@ -15,7 +15,7 @@ DSH 的跨工作区会话待办与待查看浮窗。支持 Windows x64、DSH Des
 
 ## 安装
 
-从 [v0.5.0 发布页](https://github.com/Alentaoker/dsh-session-todo/releases/tag/v0.5.0) 下载 Windows 安装包和 `SHA256SUMS.txt`，核对 SHA-256 后，解压到长期保留的目录。通过 DSH 插件管理器安装解压后的 `dsh-session-todo-desktop2` 文件夹并启用。
+从 [v0.5.1 发布页](https://github.com/Alentaoker/dsh-session-todo/releases/tag/v0.5.1) 下载 Windows 安装包和 `SHA256SUMS.txt`，核对 SHA-256 后，解压到长期保留的目录。通过 DSH 插件管理器安装解压后的 `dsh-session-todo-desktop2` 文件夹并启用。
 
 安装包自带桌面程序，无需编译或安装额外依赖。安装或升级后，先让正在运行的任务结束，再完整退出并重新打开 DSH。左下角「会话待办」打开浮窗。
 

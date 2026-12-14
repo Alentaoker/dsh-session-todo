@@ -90,7 +90,7 @@ namespace DshSessionTodo
             residentInitialized = true;
             StartReader(); Render();
             if (!background) RevealFloatingWindow();
-            EmitNative(new Dictionary<string, object> { { "type", "ready" }, { "version", "0.5.0" }, { "integrityLevel", DshForeground.IntegrityLevel }, { "visible", IsVisible }, { "hotkey", HotkeyState() } });
+            EmitNative(new Dictionary<string, object> { { "type", "ready" }, { "version", "0.5.1" }, { "integrityLevel", DshForeground.IntegrityLevel }, { "visible", IsVisible }, { "hotkey", HotkeyState() } });
         }
 
         private void SystemAppearanceChanged(object sender, UserPreferenceChangedEventArgs args)

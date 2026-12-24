@@ -262,6 +262,111 @@ window.__ModuleLoader__.load({
       }
     }
 
+    // DSH keeps reading receipts only for the current Host lifetime. An absent
+    // receipt (or a missing sidebar dot) says nothing about persisted results.
+    function observeReads(owner) {
+      const { uiSession, sessions } = owner.ctx
+      const current = uiSession.adapter.current
+      const reading = uiSession.sessionStatus?.reading?.state
+      const queue = new Map()
+      let binding, frame, retry, sending = false
+      let releaseBinding = () => {}
+
+      async function flush() {
+        if (sending || retry || owner.disposed || !queue.size || owner.connectionState !== 'connected') return
+        const results = Array.from(queue, ([sessionId, version]) => ({ sessionId, version })).slice(0, 256)
+        sending = true
+        try {
+          await owner.call('client/read-results', { results })
+          for (const { sessionId, version } of results) {
+            if (queue.get(sessionId) === version) queue.delete(sessionId)
+          }
+        } catch {
+          if (!owner.disposed) retry = window.setTimeout(() => { retry = undefined; void flush() }, 2500)
+        } finally {
+          sending = false
+        }
+        if (queue.size && !retry && !owner.disposed) void flush()
+      }
+
+      // Follow the actual main view, including sidebar navigation and a result
+      // arriving in an already open conversation. Retained background tabs,
+      // failed opens and the floating window itself do not count as views.
+      function checkView() {
+        frame = undefined
+        if (owner.disposed || owner.connectionState !== 'connected' || !binding
+          || document.visibilityState !== 'visible' || !document.hasFocus()) return
+        const id = current.getSnapshot()?.key
+        if (!id || sessions.binding(id) !== binding || binding.session.getSnapshot().openState !== 'open') return
+        const result = owner.data?.results?.[id]
+        if (!result || result.version <= (owner.data.read?.[id] ?? 0)) return
+        const receipts = reading?.getSnapshot()
+        if (receipts && (!receipts.ready || receipts.items[id]?.manualUnread)) return
+        // A result can reach the plugin before DSH delivers the conversation.
+        // Sequence numbers are local to a source, never compare a child's to its parent.
+        if (result.sourceSessionId === id) {
+          const entries = binding.eventSource.getSnapshot().entries
+          const received = entries.some(({ type, event }) => type !== 'transient' && event.seq >= result.sourceSeq)
+          if (!received) return
+        }
+        queue.set(id, result.version)
+        void flush()
+      }
+
+      function scheduleView() {
+        const id = binding?.sessionId
+        if (id && frame === undefined && document.visibilityState === 'visible'
+          && owner.data?.results?.[id]?.version > (owner.data?.read?.[id] ?? 0)) {
+          frame = window.requestAnimationFrame(checkView)
+        }
+      }
+
+      function followView() {
+        const id = current.getSnapshot()?.key
+        const next = id ? sessions.binding?.(id) : undefined
+        if (next !== binding) {
+          releaseBinding()
+          binding = next
+          const stopSession = next?.session.subscribe(scheduleView)
+          const stopEvents = next?.eventSource.subscribe(scheduleView)
+          releaseBinding = () => { stopSession?.(); stopEvents?.() }
+        }
+        scheduleView()
+      }
+
+      function reconcile() {
+        if (owner.connectionState !== 'connected' || !owner.data) return
+        const receipts = reading?.getSnapshot()
+        if (receipts?.ready) {
+          for (const [id, result] of Object.entries(owner.data.results || {})) {
+            if (result.version <= (owner.data.read?.[id] ?? 0) || result.turn <= 0) continue
+            const receipt = receipts.items[result.sourceSessionId]
+            if (receipt && !receipt.manualUnread && receipt.readTurn >= result.turn) queue.set(id, result.version)
+          }
+        }
+        void flush()
+        scheduleView()
+      }
+
+      const stopView = current.subscribe(followView)
+      const stopReading = reading?.subscribe(reconcile)
+      const stopData = owner.subscribe(reconcile)
+      window.addEventListener('focus', scheduleView)
+      document.addEventListener('visibilitychange', scheduleView)
+      followView()
+      reconcile()
+      return () => {
+        stopView()
+        stopReading?.()
+        stopData()
+        releaseBinding()
+        window.removeEventListener('focus', scheduleView)
+        document.removeEventListener('visibilitychange', scheduleView)
+        if (frame !== undefined) window.cancelAnimationFrame(frame)
+        if (retry) window.clearTimeout(retry)
+      }
+    }
+
     class TodoController {
       constructor(ctx) {
         this.ctx = ctx
@@ -328,6 +433,7 @@ window.__ModuleLoader__.load({
       }
 
       start() {
+        const disposeReads = observeReads(this)
         const disposeState = this.ctx.connection.state.subscribe(() => {
           const state = this.ctx.connection.state.getSnapshot()
           this.publish({ connectionState: state })
@@ -353,6 +459,7 @@ window.__ModuleLoader__.load({
         window.addEventListener('focus', onFocus)
         return () => {
           this.disposed = true
+          disposeReads()
           this.navigationAbort?.abort()
           this.eventSource?.close()
           this.eventSource = null
@@ -1558,8 +1665,11 @@ window.__ModuleLoader__.load({
     function countUnread(data) {
       if (!data) return 0
       let count = 0
-      for (const [sessionId, result] of Object.entries(data.results || {})) {
-        if (result.version > (data.read?.[sessionId] ?? 0)) count += 1
+      const ids = new Set([...Object.keys(data.results || {}), ...Object.keys(data.sessions || {})])
+      for (const id of ids) {
+        const live = data.sessions?.[id]
+        if (live?.archived) continue
+        if (live?.running || live?.pendingKind || data.results?.[id]?.version > (data.read?.[id] ?? 0)) count += 1
       }
       return count
     }
@@ -1662,7 +1772,7 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['connection', 'slots', 'uiWorkspace', 'sessions', 'uiSession'],
+      inject: ['connection', 'slots', 'uiWorkspace', 'sessions', 'uiSession', 'uiSession.sessionStatus'],
       apply,
     }
   },

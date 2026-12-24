@@ -1,24 +1,24 @@
 {
   "package": "dsh-session-todo-desktop2",
-  "version": "0.5.1",
-  "builtAt": "2026-12-14T12:21:47.142Z",
+  "version": "0.5.2",
+  "builtAt": "2026-12-24T15:37:58.950Z",
   "platform": "windows-x64",
   "files": {
     "package.json": {
-      "bytes": 1864,
-      "sha256": "531c869a44665336e0d8731cbc295262dbe2cb28092444a59d6133da85d7cd91"
+      "bytes": 1917,
+      "sha256": "07332b2c5d149b31aa1f40dd189605e481a7250620cf06e26236be86777d4b0a"
     },
     "index.js": {
       "bytes": 132,
       "sha256": "b55b5a0e413397fd19e6020acaf97390010868c8bb418ba1aaf9a4690d822027"
     },
     "host.js": {
-      "bytes": 38933,
-      "sha256": "feb24e8ba74e5ed2e90a1e6f3b5a8b44e8e48adf6ec7d2eae68bf73c0739e923"
+      "bytes": 39842,
+      "sha256": "da6cce39e59fe5c9c7df1593964b39028d698038db77e0b8bc929d2e844b8074"
     },
     "client-v2.js": {
-      "bytes": 100545,
-      "sha256": "9fbffe37b741fad0da09d89412b4a07824170ba6907ea2350ce47dbb26485c12"
+      "bytes": 105493,
+      "sha256": "fd83b1788811a67fbaeaa22ed41fca63c1923815d22772fd27ce2f696ca9d331"
     },
     "lib/todo-model.js": {
       "bytes": 15149,
@@ -54,19 +54,19 @@
     },
     "helper/dsh-session-todo-helper-v4.exe": {
       "bytes": 104960,
-      "sha256": "fdbbb9f7f10742c70ae8f9190b0b1dddd025df6597093ff8e570e330d78ae5c2"
+      "sha256": "e88f0695ab534e4f3a4e8cd1613446134a2d3b02cdaf271f8229addd5893bfd0"
     },
     "README.md": {
-      "bytes": 2899,
-      "sha256": "9c8bd04dff838e7a6b87120684068266c051cc8249631fa1b1fbe107c9655aa0"
+      "bytes": 3414,
+      "sha256": "625a6a892b9cb2f1fd8e54b561ee3186a6516ae31fce6a0c89a9df94444cf11e"
     },
     "AI_INSTALL.md": {
       "bytes": 4032,
-      "sha256": "4ecff915f10a3543cc79788e7718c6f026305d4b3cbc2c4ce0beccf79b3cef1c"
+      "sha256": "425173065545df35da89fc020bac8cba09ceb1c8570e53a4ea0860331a9cec44"
     },
     "CHANGELOG.md": {
-      "bytes": 1275,
-      "sha256": "b8e77ece79d77abbdefb18fccdb156d4f83d5540000e854b861b9b77b8494bd8"
+      "bytes": 1605,
+      "sha256": "b0acd42a843fb55d8728001c1b19fd000d0e5194a012acde5b8ac245d6e719a6"
     },
     "LICENSE": {
       "bytes": 1086,

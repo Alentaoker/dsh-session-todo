@@ -1,14 +1,14 @@
 # 会话待办：AI 安装指南
 
-将本文件交给有权操作本机和 DSH 的 AI。目标是安装或升级 **会话待办 0.5.1**，保留已有配置与待办数据。
+将本文件交给有权操作本机和 DSH 的 AI。目标是安装或升级 **会话待办 0.5.2**，保留已有配置与待办数据。
 
 ## 下载
 
 只使用以下固定版本资源：
 
-- [Windows x64 安装包](https://github.com/Alentaoker/dsh-session-todo/releases/download/v0.5.1/dsh-session-todo-0.5.1-windows-x64.zip)
-- [SHA256SUMS.txt](https://github.com/Alentaoker/dsh-session-todo/releases/download/v0.5.1/SHA256SUMS.txt)
-- [发布页](https://github.com/Alentaoker/dsh-session-todo/releases/tag/v0.5.1)
+- [Windows x64 安装包](https://github.com/Alentaoker/dsh-session-todo/releases/download/v0.5.2/dsh-session-todo-0.5.2-windows-x64.zip)
+- [SHA256SUMS.txt](https://github.com/Alentaoker/dsh-session-todo/releases/download/v0.5.2/SHA256SUMS.txt)
+- [发布页](https://github.com/Alentaoker/dsh-session-todo/releases/tag/v0.5.2)
 
 下载后计算压缩包 SHA-256，与同版本校验文件中对应文件名的一行逐字比较。不一致则停止安装。
 
@@ -17,7 +17,7 @@
 1. 确认系统为 Windows x64。已支持的桌面版本是 DSH Desktop 0.3.0-rc.2；其他版本需先确认兼容性。
 2. 找到用户实际运行的 DSH 配置。优先使用 DSH 内置 `plugin_manager` 操作当前配置；外部 AI 应根据正在运行的 DSH、启动器参数和配置文件确认位置。不要默认使用用户目录下的 `.dsh`。
 3. 将安装包解压到用户可写、长期保留的插件目录。不要把临时目录或一次性下载目录作为最终安装位置，也不要移动已经建立本地链接的目录。
-4. 解压后应有一个 `dsh-session-todo-desktop2` 文件夹。读取其中 `package.json`，确认 `name` 为 `dsh-session-todo-desktop2`、`version` 为 `0.5.1`，且存在 `cordis.patch.yml`、`host.js`、`client-v2.js` 和 `helper/dsh-session-todo-helper-v4.exe`。
+4. 解压后应有一个 `dsh-session-todo-desktop2` 文件夹。读取其中 `package.json`，确认 `name` 为 `dsh-session-todo-desktop2`、`version` 为 `0.5.2`，且存在 `cordis.patch.yml`、`host.js`、`client-v2.js` 和 `helper/dsh-session-todo-helper-v4.exe`。
 
 ## 安装或升级
 

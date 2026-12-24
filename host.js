@@ -391,6 +391,25 @@ export function apply(ctx) {
           }
         }
 
+        case 'client/read-results': {
+          const { results } = payload ?? {}
+          if (!Array.isArray(results) || !results.length || results.length > 256
+            || results.some(item => !item || typeof item.sessionId !== 'string' || !item.sessionId
+              || item.sessionId.length > 200 || !Number.isSafeInteger(item.version) || item.version < 1)) {
+            return fail('bad-request', 'invalid result acknowledgements')
+          }
+          const result = await update(next => {
+            let changed = false
+            for (const { sessionId, version } of results) {
+              // A delayed acknowledgement must never consume a newer result.
+              if (next.results[sessionId]?.version !== version) continue
+              if (markRead(next, sessionId, version)) changed = true
+            }
+            return changed
+          })
+          return ok(result)
+        }
+
         case 'task/mark-read': {
           const sessionId = requireString(payload, 'sessionId', 200)
           const explicitVersion = requireNumber(payload, 'version', false)
